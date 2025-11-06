@@ -1,0 +1,58 @@
+package com.ashen_dissanayake.companyms.company.services.impl;
+
+import com.ashen_dissanayake.companyms.company.domain.entities.Company;
+import com.ashen_dissanayake.companyms.company.repositories.CompanyRepository;
+import com.ashen_dissanayake.companyms.company.services.CompanyService;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class CompanyServiceImpl implements CompanyService {
+   CompanyRepository companyRepository;
+
+   public CompanyServiceImpl(CompanyRepository companyRepository) {
+      this.companyRepository = companyRepository;
+   }
+
+   @Override
+   public List<Company> getAllCompanies() {
+      return companyRepository.findAll();
+   }
+
+   @Override
+   public Company getACompanyById(Long companyId) {
+      return companyRepository.findById(companyId).orElse(null);
+   }
+
+   @Override
+   public void createACompany(Company company) {
+      companyRepository.save(company);
+   }
+
+   @Override
+   public boolean updateACompany(Long companyId, Company updatedCompany) {
+      Optional<Company> updateCompany = companyRepository.findById(companyId);
+
+      if (updateCompany.isPresent()) {
+         Company company = updateCompany.get();
+         company.setName(updatedCompany.getName());
+         company.setDescription(updatedCompany.getDescription());
+//         company.setJobs(updatedCompany.getJobs());
+         companyRepository.save(company);
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   @Override
+   public boolean deleteACompany(Long companyId) {
+      if (!companyRepository.existsById(companyId))
+         return false;
+      else
+         return true;
+
+   }
+}
