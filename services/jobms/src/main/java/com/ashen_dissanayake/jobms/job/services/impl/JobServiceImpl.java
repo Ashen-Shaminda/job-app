@@ -9,6 +9,8 @@ import com.ashen_dissanayake.jobms.job.domain.entities.external.Review;
 import com.ashen_dissanayake.jobms.job.mappers.JobMapper;
 import com.ashen_dissanayake.jobms.job.repositories.JobRepository;
 import com.ashen_dissanayake.jobms.job.services.JobService;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import io.github.resilience4j.retry.annotation.Retry;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +33,9 @@ public class JobServiceImpl implements JobService {
       this.reviewClient = reviewClient;
    }
 
+//   @CircuitBreaker(name = "jobServiceCircuitBreaker", fallbackMethod = "fallbackFindAllJobs")
+//   @Retry(name = "jobServiceCircuitBreaker", fallbackMethod = "fallbackFindAllJobs")
+   @RateLimiter(name="jobServiceRateLimiter", fallbackMethod = "fallbackFindAllJobs")
    @Override
    public List<JobDto> findAllJobs() {
       return jobRepository.findAll()
@@ -46,6 +51,18 @@ public class JobServiceImpl implements JobService {
                  return jobDto;
               })
               .toList();
+   }
+
+   public List<JobDto> fallbackFindAllJobs(Throwable t) {
+      List<Job> jobs = jobRepository.findAll();
+      List<JobDto> jobDtos = new ArrayList<>();
+
+      for (Job job : jobs) {
+         JobDto jobDto = jobMapper.toDto(job);
+         jobDtos.add(jobDto);
+      }
+
+      return jobDtos;
    }
 
    @Override
