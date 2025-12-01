@@ -1,6 +1,7 @@
 package com.ashen_dissanayake.reviewms.review.controllers;
 
 import com.ashen_dissanayake.reviewms.review.domain.entities.Review;
+import com.ashen_dissanayake.reviewms.review.messaging.ReviewMessageProducer;
 import com.ashen_dissanayake.reviewms.review.services.ReviewService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,10 +12,12 @@ import java.util.List;
 @RestController
 @RequestMapping(path = "/reviews")
 public class ReviewController {
-   ReviewService reviewService;
+   private final ReviewService reviewService;
+   private final ReviewMessageProducer reviewMessageProducer;
 
-   public ReviewController(ReviewService reviewService) {
+   public ReviewController(ReviewService reviewService, ReviewMessageProducer reviewMessageProducer) {
       this.reviewService = reviewService;
+      this.reviewMessageProducer = reviewMessageProducer;
    }
 
    @GetMapping
@@ -26,9 +29,10 @@ public class ReviewController {
    public ResponseEntity<String> createAReview(@RequestParam Long companyId, @RequestBody Review review) {
       boolean createReview = reviewService.createAReview(companyId, review);
 
-      if (createReview)
+      if (createReview) {
+         reviewMessageProducer.sendReviewMessage(review);
          return new ResponseEntity<>("Review created successfully.", HttpStatus.CREATED);
-      else
+      } else
          return new ResponseEntity<>("Company not found.", HttpStatus.NOT_FOUND);
    }
 
@@ -58,5 +62,15 @@ public class ReviewController {
          return new ResponseEntity<>("Review deleted successfully.", HttpStatus.OK);
       else
          return new ResponseEntity<>("Review not found.", HttpStatus.NOT_FOUND);
+   }
+
+   @GetMapping(path = "/averageRating")
+   public Double getAverageRating(@RequestParam Long companyId) {
+      List<Review> reviewList = reviewService.getAllReviews(companyId);
+
+      return reviewList.stream()
+              .mapToDouble(Review::getRating)
+              .average()
+              .orElse(0.0);
    }
 }

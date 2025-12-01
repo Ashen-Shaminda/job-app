@@ -1,8 +1,11 @@
 package com.ashen_dissanayake.companyms.company.services.impl;
 
+import com.ashen_dissanayake.companyms.company.clients.ReviewClient;
+import com.ashen_dissanayake.companyms.company.domain.dtos.ReviewMessageDto;
 import com.ashen_dissanayake.companyms.company.domain.entities.Company;
 import com.ashen_dissanayake.companyms.company.repositories.CompanyRepository;
 import com.ashen_dissanayake.companyms.company.services.CompanyService;
+import jakarta.ws.rs.NotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,9 +14,11 @@ import java.util.Optional;
 @Service
 public class CompanyServiceImpl implements CompanyService {
    CompanyRepository companyRepository;
+   ReviewClient reviewClient;
 
-   public CompanyServiceImpl(CompanyRepository companyRepository) {
+   public CompanyServiceImpl(CompanyRepository companyRepository, ReviewClient reviewClient) {
       this.companyRepository = companyRepository;
+      this.reviewClient = reviewClient;
    }
 
    @Override
@@ -49,10 +54,18 @@ public class CompanyServiceImpl implements CompanyService {
 
    @Override
    public boolean deleteACompany(Long companyId) {
-      if (!companyRepository.existsById(companyId))
-         return false;
-      else
-         return true;
+      return companyRepository.existsById(companyId);
 
+   }
+
+   @Override
+   public void updateACompanyRating(ReviewMessageDto reviewMessageDto) {
+      System.out.println("Updating company rating for company ID: " + reviewMessageDto.getCompanyId());
+      Company company = companyRepository.findById(reviewMessageDto.getCompanyId())
+              .orElseThrow(() -> new NotFoundException("Company not found"));
+
+      double averageRating = reviewClient.getAverageRating(reviewMessageDto.getCompanyId());
+      company.setAverageRating(averageRating);
+      companyRepository.save(company);
    }
 }
