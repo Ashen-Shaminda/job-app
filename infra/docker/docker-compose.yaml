@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: mysecrectpassword
-      #      POSTGRES_DB: jobapp
+      #      POSTGRES_DB: jobapp_network
       PGDATA: /data/postgres
     volumes:
       - jobapp_postgres_data:/data/postgres
@@ -13,19 +13,19 @@ services:
       - "5432:5432"
     restart: unless-stopped
     networks:
-      - jobapp
+      - jobapp_network
 
   #   pgadmin:
   #      image: dpage/pgadmin4:latest
   #      container_name: pgadmin
   #      restart: unless-stopped
   #      environment:
-  #         PGADMIN_DEFAULT_EMAIL: admin@jobapp.local
-  #         PGADMIN_DEFAULT_PASSWORD: adminpassword
+  #         PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+  #         PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
   #      ports:
   #         - "5050:80"
   #      networks:
-  #         - jobapp
+  #         - jobapp_network
   #      depends_on:
   #         - postgres
   #      volumes:
@@ -38,7 +38,101 @@ services:
       - "9411:9411"
     restart: unless-stopped
     networks:
-      - jobapp
+      - microservice-network
+      - jobapp_network
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: rabbitmq
+    ports:
+      - 5672:5672
+      - 15672:15672
+    networks:
+      - microservice-network
+      - jobapp_network
+
+  config-server:
+    image: ashenshaminda/config-server
+    container_name: config-server
+    ports:
+      - 8080:8080
+    depends_on:
+      - servicereg
+    networks:
+      - microservice-network
+      - jobapp_network
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+
+  servicereg:
+    image: ashenshaminda/service-reg:latest
+    container_name: service-reg
+    ports:
+      - "8761:8761"
+    depends_on:
+      - rabbitmq
+      - zipkin
+      - postgres
+      # - pgadmin
+    networks:
+      - microservice-network
+      - jobapp_network
+
+  gateway:
+    image: ashenshaminda/gateway:latest
+    container_name: gateway
+    ports:
+      - 8084:8084
+    depends_on:
+      - servicereg
+    networks:
+      - microservice-network
+      - jobapp_network
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+
+  companyms:
+    image: ashenshaminda/companyms:latest
+    container_name: company
+    ports:
+      - 8081:8081
+    depends_on:
+      - servicereg
+      - config-server
+    networks:
+      - microservice-network
+      - jobapp_network
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+
+  jobms:
+    image: ashenshaminda/jobms:latest
+    container_name: job
+    ports:
+      - 8082:8082
+    depends_on:
+      - servicereg
+      - config-server
+    networks:
+      - microservice-network
+      - jobapp_network
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://servicereg:8761/eureka
+
+  reviewms:
+    image: ashenshaminda/reviewms:latest
+    container_name: review
+    ports:
+      - 8083:8083
+    depends_on:
+      - servicereg
+      - config-server
+    networks:
+      - microservice-network
+      - jobapp_network
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
 
 volumes:
   jobapp_postgres_data:
@@ -46,6 +140,9 @@ volumes:
 #   pgadmin_data:
 
 networks:
-  jobapp:
+  jobapp_network:
     name: jobapp_network
+    driver: bridge
+  microservice-network:
+    name: microservice-network
     driver: bridge
